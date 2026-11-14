@@ -1,3 +1,4 @@
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { format } from 'date-fns';
 import type {
   Category,
@@ -103,7 +104,7 @@ export function FilterBar({
 
         {rangeMode === 'month' ? (
           <label className="flex min-w-[190px] flex-col gap-2 sm:min-w-[210px]">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
               Select Month
             </span>
             <input
@@ -119,7 +120,7 @@ export function FilterBar({
         {rangeMode === 'custom' ? (
           <>
             <label className="flex min-w-[190px] flex-col gap-2 sm:min-w-[210px]">
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
                 Start Date
               </span>
               <input
@@ -132,7 +133,7 @@ export function FilterBar({
             </label>
 
             <label className="flex min-w-[190px] flex-col gap-2 sm:min-w-[210px]">
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
                 End Date
               </span>
               <input
@@ -148,7 +149,7 @@ export function FilterBar({
 
         {showPaymentMethodFilter ? (
           <label className="flex min-w-[220px] flex-col gap-2 sm:min-w-[260px]">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
               Payment Method
             </span>
             <select
@@ -166,37 +167,11 @@ export function FilterBar({
               ))}
             </select>
           </label>
-        ) : paymentMethodLabel ? (
-          <div className="flex min-w-[220px] flex-col gap-2 sm:min-w-[260px]">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
-              Payment Method
-            </span>
-            <div className="rounded-[1rem] bg-surface-container-low px-4 py-3 text-sm font-semibold text-on-surface">
-              {paymentMethodLabel}
-            </div>
-          </div>
         ) : null}
 
         {showCategoryFilter ? (
-          <label className="flex min-w-[220px] flex-col gap-2 sm:min-w-[260px]">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant sm:text-[11px]">
-              Category
-            </span>
-            <select
-              value={selectedCategory}
-              onChange={(event) =>
-                onCategoryChange?.(event.target.value as string | 'all')
-              }
-              className="rounded-[1rem] border-none bg-surface-container-low px-4 py-3 text-sm font-medium text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary/10"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((item) => (
-                <option key={item.id} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ChoiceChips label="Category" value={selectedCategory} onChange={(value) => onCategoryChange?.(value)}
+            options={[{ value: 'all', label: 'All categories' }, ...categories.map((category) => ({ value: category.name, label: category.name, icon: category.icon }))]} />
         ) : null}
       </div>
     </section>

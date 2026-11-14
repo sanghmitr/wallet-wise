@@ -12,10 +12,8 @@ import type { ChatMessage, ChatResponsePayload, Expense } from '@/types/domain';
 
 const suggestions = [
   'How much did I spend this month?',
-  'Show HDFC Credit Card expenses',
-  'Show HDFC Credit Card expenses for current billing cycle',
   'Which budgets are close to the limit?',
-  'I spent 450 on Zomato using HDFC Credit Card',
+  'Show my spending by category',
 ];
 
 const composerActions = [
@@ -30,18 +28,6 @@ const composerActions = [
     hint: 'Ask which budgets are near the limit.',
     icon: 'savings',
     prompt: 'Which budgets are close to the limit?',
-  },
-  {
-    label: 'Card cycle',
-    hint: 'Review the current billing cycle.',
-    icon: 'credit_card',
-    prompt: 'Show HDFC Credit Card expenses for current billing cycle',
-  },
-  {
-    label: 'Add expense',
-    hint: 'Start a natural-language expense command.',
-    icon: 'receipt_long',
-    prompt: 'I spent 450 on Zomato using HDFC Credit Card',
   },
 ] as const;
 
@@ -101,10 +87,10 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
         <div className="rounded-[1.5rem] border border-primary/12 bg-surface-container-lowest p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-primary">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary">
                 Expense Saved
               </p>
-              <h4 className="mt-2 text-base font-bold text-on-surface">
+              <h4 className="mt-2 text-base font-semibold text-on-surface">
                 {buildExpenseTitle(payload.expense)}
               </h4>
               <p className="mt-1 text-sm text-on-surface-variant">
@@ -112,7 +98,7 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
                 {formatExpenseDate(payload.expense.date)}
               </p>
             </div>
-            <p className="text-sm font-black text-on-surface">
+            <p className="text-sm font-semibold text-on-surface">
               {formatCurrency(payload.expense.amount, settings.currency)}
             </p>
           </div>
@@ -123,26 +109,26 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-[1.5rem] bg-surface-container-lowest p-4">
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
                 Matches
               </p>
-              <p className="mt-2 text-lg font-black text-on-surface">
+              <p className="mt-2 text-lg font-semibold text-on-surface">
                 {matches.length}
               </p>
             </div>
             <div className="rounded-[1.5rem] bg-surface-container-lowest p-4">
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
                 Total
               </p>
-              <p className="mt-2 text-lg font-black text-on-surface">
+              <p className="mt-2 text-lg font-semibold text-on-surface">
                 {formatCurrency(total, settings.currency)}
               </p>
             </div>
             <div className="rounded-[1.5rem] bg-surface-container-lowest p-4">
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
                 Top Category
               </p>
-              <p className="mt-2 text-lg font-black text-on-surface">
+              <p className="mt-2 text-lg font-semibold text-on-surface">
                 {topCategory ?? 'N/A'}
               </p>
             </div>
@@ -156,7 +142,7 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
                   className="flex items-start justify-between gap-3 rounded-[1.25rem] bg-surface-container-lowest p-4"
                 >
                   <div>
-                    <p className="text-sm font-bold text-on-surface">
+                    <p className="text-sm font-semibold text-on-surface">
                       {buildExpenseTitle(expense)}
                     </p>
                     <p className="mt-1 text-xs text-on-surface-variant">
@@ -164,7 +150,7 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
                       {formatExpenseDate(expense.date)}
                     </p>
                   </div>
-                  <p className="text-sm font-bold text-on-surface">
+                  <p className="text-sm font-semibold text-on-surface">
                     {formatCurrency(expense.amount, settings.currency)}
                   </p>
                 </div>
@@ -176,7 +162,7 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
 
       {payload.budgetAlerts?.length ? (
         <div className="rounded-[1.5rem] border border-error/15 bg-error/5 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-error">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-error">
             Budget Alerts
           </p>
           <div className="mt-3 space-y-2">
@@ -186,7 +172,7 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
                 className="flex items-center justify-between gap-3 rounded-[1.25rem] bg-surface-container-lowest/80 px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-bold text-on-surface">
+                  <p className="text-sm font-semibold text-on-surface">
                     {alert.category}
                   </p>
                   <p className="text-xs text-on-surface-variant">
@@ -194,7 +180,7 @@ function AssistantResultCards({ payload }: { payload: ChatResponsePayload }) {
                     {formatCurrency(alert.limit, settings.currency)}
                   </p>
                 </div>
-                <p className="text-sm font-black text-error">
+                <p className="text-sm font-semibold text-error">
                   {Math.round(alert.usage * 100)}%
                 </p>
               </div>
@@ -212,27 +198,27 @@ function EmptyConversation({
   onPrompt: (prompt: string) => void;
 }) {
   return (
-    <div className="mx-auto flex min-h-[46vh] w-full max-w-3xl flex-col items-center justify-center px-2 text-center">
+    <div className="mx-auto flex w-full max-w-3xl flex-col items-start px-0 py-4 text-left">
       <div className="flex h-14 w-14 items-center justify-center rounded-[1.5rem] bg-primary text-on-primary shadow-ambient">
         <MaterialIcon name="forum" filled className="text-[26px]" />
       </div>
-      <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+      <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
         AI Assistant
       </p>
-      <h1 className="mt-4 max-w-2xl text-[1.7rem] font-extrabold tracking-tight text-on-surface sm:text-3xl">
-        Ask about spending or add an expense.
+      <h1 className="mt-3 max-w-2xl text-[1.5rem] font-semibold tracking-tight text-on-surface sm:text-3xl">
+        Your spending, explained.
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-on-surface-variant">
         Try a quick summary, a budget check, or a message like "I spent 450 on
         Zomato".
       </p>
 
-      <div className="mt-7 grid w-full gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid w-full gap-2 sm:grid-cols-2">
         {suggestions.map((item) => (
           <button
             key={item}
             onClick={() => onPrompt(item)}
-            className="rounded-[1.25rem] border border-outline-variant/20 bg-surface-container-lowest/90 px-4 py-3 text-left text-sm font-semibold text-on-surface shadow-ambient transition hover:-translate-y-0.5 hover:bg-surface-container-low"
+            className="rounded-lg border border-outline-variant bg-surface-container-lowest px-4 py-3 text-left text-sm font-medium text-on-surface transition hover:bg-surface-container-low"
           >
             {item}
           </button>
@@ -363,10 +349,10 @@ export function ChatPanel() {
     <div className="relative mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-5xl flex-col">
       <div
         ref={containerRef}
-        className="no-scrollbar flex-1 overflow-y-auto pb-52"
+        className="no-scrollbar flex-1 overflow-y-auto pb-48"
       >
         {!hasConversation ? (
-          <EmptyConversation onPrompt={(item) => void handleSend(item)} />
+          <EmptyConversation onPrompt={applyComposerAction} />
         ) : (
           <div className="space-y-6 pt-2">
             {conversationMessages.map((message) => (
@@ -418,7 +404,7 @@ export function ChatPanel() {
         )}
       </div>
 
-      <div className="glass-panel fixed bottom-24 left-0 right-0 z-20 px-4 pb-2 pt-4 lg:bottom-6 lg:left-72 lg:px-8">
+      <div className="chat-composer fixed left-0 right-0 z-20 border-t border-outline-variant bg-background px-3 py-2 lg:bottom-6 lg:left-60 lg:px-8">
         <div className="mx-auto max-w-5xl">
           {!canPerformServerActions ? (
             <div className="mb-3 rounded-[1.5rem] border border-outline-variant/20 bg-surface-container-lowest/88 px-4 py-3 shadow-ambient">
@@ -444,7 +430,7 @@ export function ChatPanel() {
 
           <div
             ref={composerRef}
-            className="rounded-[2rem] border border-outline-variant/20 bg-surface-container-lowest p-3 shadow-ambient"
+            className="rounded-xl border border-outline bg-surface-container-lowest p-2"
           >
             {isComposerActionsOpen ? (
               <div
@@ -453,7 +439,7 @@ export function ChatPanel() {
               >
                 <div className="mb-3 flex items-center justify-between gap-3 px-1">
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
                       Quick Actions
                     </p>
                     <p className="mt-1 text-sm text-on-surface-variant">
@@ -529,8 +515,9 @@ export function ChatPanel() {
                   }
                 }}
                 disabled={!canPerformServerActions}
-                className="max-h-[180px] min-h-[52px] flex-1 resize-none border-none bg-transparent py-3 text-base leading-7 text-on-surface outline-none placeholder:text-on-surface-variant/60"
-                placeholder="Message Wallet Wise about your spending..."
+                className="max-h-[180px] min-h-[44px] min-w-0 flex-1 resize-none border-none bg-transparent py-3 text-base leading-7 text-on-surface outline-none placeholder:text-on-surface-variant/60"
+                aria-label="Message Wallet Wise"
+                placeholder="Ask about your spending…"
               />
 
               <Button

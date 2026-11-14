@@ -1,333 +1,110 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { format } from 'date-fns';
-import { Card } from '@/components/ui/Card';
+import { SpendingChart } from '@/components/charts/SpendingChart';
+import { Button } from '@/components/ui/Button';
+import { EditorSheet } from '@/components/ui/EditorSheet';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
-import { CategoryPieChart } from '@/components/charts/CategoryPieChart';
+import { CategoryFill } from './CategoryFill';
+import { BudgetSort } from './BudgetSort';
 import { formatCurrency, formatMonthLabel } from '@/lib/format';
 import { getBudgets } from '@/services/budgets';
 import { useAppData } from '@/store/AppDataContext';
+import { filterBudgetTrackedExpenses, getBudgetTrackedTotal, sumExpenses } from '@/utils/analytics';
+import { getBudgetChartSeries, getRankedCategories, type CategorySort } from '@/utils/budget-analytics';
 import type { Budget } from '@/types/domain';
-import {
-  filterBudgetTrackedExpenses,
-  getBudgetTrackedCategories,
-  getBudgetTrackedTotal,
-  getBudgetUsage,
-  getCategoryTotals,
-  sumExpenses,
-} from '@/utils/analytics';
 
-export function BudgetManager() {
-  const {
-    budgets,
-    categories,
-    expenses,
-    saveBudget,
-    settings,
-    canPerformServerActions,
-  } = useAppData();
+interface BudgetManagerProps {
+  month: string;
+  onViewCategories: () => void;
+}
+
+export function BudgetManager({ month, onViewCategories }: BudgetManagerProps) {
+  const { budgets, categories, expenses, settings, saveBudget, canPerformServerActions } = useAppData();
   const currentMonth = format(new Date(), 'yyyy-MM');
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
-  const [selectedMonthBudgets, setSelectedMonthBudgets] = useState<Budget[]>(budgets);
-  const [isLoadingMonthBudgets, setIsLoadingMonthBudgets] = useState(false);
-
-  const monthExpenses = useMemo(
-    () => expenses.filter((expense) => expense.date.startsWith(selectedMonth)),
-    [selectedMonth, expenses],
-  );
-  const budgetTrackedCategories = useMemo(
-    () => getBudgetTrackedCategories(categories),
-    [categories],
-  );
-  const excludedCategories = useMemo(
-    () => categories.filter((category) => !category.includeInMonthlyBudget),
-    [categories],
-  );
-  const budgetTrackedExpenses = useMemo(
-    () => filterBudgetTrackedExpenses(monthExpenses, categories),
-    [categories, monthExpenses],
-  );
-  const usage = useMemo(
-    () => getBudgetUsage(selectedMonthBudgets, budgetTrackedExpenses, categories),
-    [selectedMonthBudgets, budgetTrackedExpenses, categories],
-  );
-  const categoryBreakdown = useMemo(
-    () => getCategoryTotals(budgetTrackedExpenses),
-    [budgetTrackedExpenses],
-  );
-
-  const totalBudget = getBudgetTrackedTotal(selectedMonthBudgets, categories);
-  const totalSpent = sumExpenses(budgetTrackedExpenses);
-  const isBudgetExceeded = totalBudget > 0 && totalSpent > totalBudget;
-  const remainingBudget = totalBudget - totalSpent;
+  const [monthBudgets, setMonthBudgets] = useState<Budget[]>(budgets);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [sort, setSort] = useState<CategorySort>('highest');
+  const [editing, setEditing] = useState<{ category: string; limit: number; month: string } | null>(null);
+  const [limit, setLimit] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    let isActive = true;
-
-    if (selectedMonth === currentMonth) {
-      setSelectedMonthBudgets(budgets);
-      setIsLoadingMonthBudgets(false);
-      return () => {
-        isActive = false;
-      };
+    let active = true;
+    setError(false);
+    if (month === currentMonth) {
+      setMonthBudgets(budgets);
+      setLoading(false);
+      return () => { active = false; };
     }
+    setLoading(true);
+    setMonthBudgets([]);
+    void getBudgets(month).then((data) => { if (active) setMonthBudgets(data); })
+      .catch(() => { if (active) setError(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [month, currentMonth, budgets, retry]);
 
-    setIsLoadingMonthBudgets(true);
-    setSelectedMonthBudgets([]);
+  const monthExpenses = expenses.filter((expense) => expense.date.startsWith(month));
+  const spent = sumExpenses(monthExpenses);
+  const includedSpent = sumExpenses(filterBudgetTrackedExpenses(monthExpenses, categories));
+  const excludedSpent = spent - includedSpent;
+  const totalBudget = getBudgetTrackedTotal(monthBudgets, categories);
+  const remaining = totalBudget - includedSpent;
+  const usedPercent = totalBudget > 0 ? includedSpent / totalBudget * 100 : 0;
+  const series = getBudgetChartSeries(expenses, month);
+  const ranked = getRankedCategories(categories, expenses, month, sort);
+  const pending = loading || error;
 
-    void getBudgets(selectedMonth)
-      .then((loadedBudgets) => {
-        if (!isActive) {
-          return;
-        }
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing || saving) return;
+    const value = Number(limit);
+    if (!Number.isFinite(value) || value < 0) return;
+    setSaving(true);
+    try {
+      const saved = await saveBudget({ category: editing.category, month: editing.month, limit: value });
+      if (saved) {
+        setMonthBudgets((current) => [...current.filter((budget) => budget.category !== saved.category), saved]);
+        setEditing(null);
+      }
+    } finally { setSaving(false); }
+  }
 
-        setSelectedMonthBudgets(loadedBudgets);
-      })
-      .catch(() => {
-        if (!isActive) {
-          return;
-        }
-
-        setSelectedMonthBudgets([]);
-      })
-      .finally(() => {
-        if (!isActive) {
-          return;
-        }
-
-        setIsLoadingMonthBudgets(false);
-      });
-
-    return () => {
-      isActive = false;
-    };
-  }, [budgets, currentMonth, selectedMonth]);
-
-  return (
-    <div className="space-y-8 pt-2 sm:pt-0">
-      <section>
-        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
-          Budgets
-        </p>
-        <h1 className="mt-1 text-[1.7rem] font-extrabold tracking-tight text-on-surface sm:text-3xl">
-          Monthly Limits
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-on-surface-variant">
-          Curation of your financial boundaries for {formatMonthLabel(selectedMonth)}
-        </p>
-        <div className="mt-4">
-          <label className="flex items-center justify-between gap-3 self-start rounded-[1.2rem] border border-outline-variant/20 bg-surface-container-lowest px-4 py-3">
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-on-surface-variant">
-              Month
-            </span>
-            <input
-              type="month"
-              value={selectedMonth}
-              onChange={(event) => {
-                if (event.target.value) {
-                  setSelectedMonth(event.target.value);
-                }
-              }}
-              className="rounded-lg border-none bg-transparent text-base font-semibold text-on-surface outline-none sm:text-sm"
-            />
-          </label>
-        </div>
-        {excludedCategories.length ? (
-          <div className="mt-4 rounded-[1.5rem] border border-outline-variant/20 bg-surface-container-lowest px-4 py-3 text-sm text-on-surface-variant">
-            {excludedCategories.map((category) => category.name).join(', ')}{' '}
-            {excludedCategories.length === 1 ? 'is' : 'are'} excluded from monthly
-            budget tracking.
-          </div>
-        ) : null}
-
-        {isLoadingMonthBudgets ? (
-          <div className="mt-4 rounded-[1.5rem] border border-outline-variant/20 bg-surface-container-lowest px-4 py-3 text-sm text-on-surface-variant">
-            Loading saved budget limits for {formatMonthLabel(selectedMonth)}.
-          </div>
-        ) : null}
-
-        {!canPerformServerActions ? (
-          <div className="mt-4 rounded-[1.5rem] border border-outline-variant/20 bg-surface-container-lowest px-4 py-3 text-sm text-on-surface-variant">
-            Budget edits are paused until the backend is online.
-          </div>
-        ) : null}
-      </section>
-
-      <Card
-        className={`relative overflow-hidden text-on-primary ${
-          isBudgetExceeded
-            ? 'bg-[linear-gradient(135deg,#dc5c67_0%,#8d1f30_100%)]'
-            : 'bg-[linear-gradient(135deg,#3b8f68_0%,#235843_100%)]'
-        }`}
-      >
-        <div className="relative z-10">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/75">
-              Total Monthly Budget
-            </p>
-            <div
-              className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${
-                isBudgetExceeded
-                  ? 'bg-white/16 text-white'
-                  : 'bg-white/16 text-white'
-              }`}
-            >
-              {isBudgetExceeded ? 'Exceeded' : 'On Track'}
-            </div>
-          </div>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            {formatCurrency(totalBudget, settings.currency)}
-          </h2>
-          <div className="mt-6 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-xs text-white/75">Budget-tracked spend</p>
-              <p className="mt-1 text-lg font-semibold">
-                {formatCurrency(totalSpent, settings.currency)}
-              </p>
-              <p className="mt-2 text-xs text-white/75">
-                {isBudgetExceeded
-                  ? `${formatCurrency(Math.abs(remainingBudget), settings.currency)} over your budget`
-                  : `${formatCurrency(Math.max(remainingBudget, 0), settings.currency)} remaining`}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-3xl" />
-      </Card>
-
-      {categoryBreakdown.length ? (
-        <CategoryPieChart data={categoryBreakdown} />
-      ) : (
-        <Card className="border border-outline-variant/20 bg-surface-container-low">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-extrabold tracking-tight text-on-surface">
-                Category Breakdown
-              </h2>
-              <p className="mt-2 text-sm text-on-surface-variant">
-                Add a few budget-tracked expenses in {formatMonthLabel(selectedMonth)} to
-                see how your spending is distributed across categories.
-              </p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-container-lowest text-primary">
-              <MaterialIcon name="pie_chart" className="text-[24px]" />
-            </div>
-          </div>
-        </Card>
-      )}
-
-      <section className="grid gap-6 md:grid-cols-2">
-        {budgetTrackedCategories.length ? (
-          usage.map((item) => (
-            <Card
-              key={`${selectedMonth}-${item.category}`}
-              className="border border-outline-variant/20 bg-surface-container-lowest p-4 sm:p-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-[1.1rem] bg-surface-container-low text-primary">
-                    <MaterialIcon name={item.icon} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-on-surface">{item.category}</h3>
-                    <p className="text-xs font-medium text-on-surface-variant">
-                      Monthly budget limit
-                    </p>
-                  </div>
-                </div>
-
-                <label className="block">
-                  <span className="sr-only">Budget amount</span>
-                  <input
-                    key={`${selectedMonth}-${item.category}-${item.limit}`}
-                    type="number"
-                    defaultValue={item.limit || ''}
-                    disabled={isLoadingMonthBudgets || !canPerformServerActions}
-                    onBlur={async (event) => {
-                      const saved = await saveBudget({
-                        category: item.category,
-                        limit: Number(event.target.value || 0),
-                        month: selectedMonth,
-                      });
-
-                      if (!saved || saved.month !== selectedMonth) {
-                        return;
-                      }
-
-                      setSelectedMonthBudgets((current) => {
-                        const existingIndex = current.findIndex(
-                          (budget) => budget.category === saved.category,
-                        );
-
-                        if (existingIndex === -1) {
-                          return [...current, saved].sort((left, right) =>
-                            left.category.localeCompare(right.category),
-                          );
-                        }
-
-                        return current.map((budget, index) =>
-                          index === existingIndex ? saved : budget,
-                        );
-                      });
-                    }}
-                    className="w-24 rounded-xl border-none bg-surface-container-low px-3 py-1.5 text-right text-base font-bold text-primary outline-none sm:text-sm"
-                    placeholder="0"
-                  />
-                </label>
-              </div>
-
-              <div className="mt-5 space-y-2.5">
-                <div className="flex items-end justify-between gap-3">
-                  <span className="text-xs font-bold text-on-surface">
-                    {formatCurrency(item.spent, settings.currency)} spent
-                  </span>
-                  <span className="text-xs font-medium text-on-surface-variant">
-                    {item.limit > 0 ? `${Math.round(item.usage * 100)}% utilized` : 'No limit'}
-                  </span>
-                </div>
-
-                <div className="h-2.5 overflow-hidden rounded-full bg-surface-container-highest">
-                  <div
-                    className={`h-full rounded-full ${
-                      item.isWarning ? 'bg-error' : 'bg-primary'
-                    }`}
-                    style={{ width: `${Math.min(item.usage * 100, 100)}%` }}
-                  />
-                </div>
-
-                <div
-                  className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] ${
-                    item.isWarning ? 'text-error' : 'text-tertiary'
-                  }`}
-                >
-                  <MaterialIcon
-                    name={item.isWarning ? 'warning' : 'check_circle'}
-                    filled
-                    className="text-sm"
-                  />
-                  {item.isWarning ? 'Approaching monthly limit' : 'Well within target'}
-                </div>
-              </div>
-            </Card>
-          ))
-        ) : (
-          <Card className="border border-dashed border-outline-variant/30 bg-surface-container-lowest p-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1.1rem] bg-surface-container-low text-primary">
-                <MaterialIcon name="wallet" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-on-surface">
-                  No budget-tracked categories
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-on-surface-variant">
-                  Re-enable monthly budget tracking on at least one category to manage
-                  limits here.
-                </p>
-              </div>
-            </div>
-          </Card>
-        )}
-      </section>
+  const summary = <>
+    <div className="budget-metrics">
+      <div className="budget-metric"><span><MaterialIcon name="north_east" className="text-[17px]" />Expenses</span><strong>{formatCurrency(spent, settings.currency)}</strong></div>
+      <div className={`budget-metric ${remaining < 0 && totalBudget > 0 ? 'is-over' : 'is-remaining'}`}>
+        <span><MaterialIcon name="savings" className="text-[17px]" />{remaining < 0 && totalBudget > 0 ? 'Over budget' : 'Budget left'}</span>
+        <strong>{loading ? 'Loading…' : error ? 'Unavailable' : totalBudget > 0 ? formatCurrency(Math.abs(remaining), settings.currency) : 'Set a budget'}</strong>
+      </div>
     </div>
-  );
+    {!pending && totalBudget > 0 && <div className="budget-pace"><div className="flex items-baseline justify-between gap-3"><span>{Math.round(usedPercent)}% used</span><span>{formatCurrency(totalBudget, settings.currency)} limit</span></div><CategoryFill value={usedPercent} color={remaining < 0 ? 'rgb(var(--color-error))' : 'rgb(var(--color-primary))'} label={`${Math.round(usedPercent)}% of monthly budget used`} />{excludedSpent > 0 && <p>{formatCurrency(excludedSpent, settings.currency)} outside budget</p>}</div>}
+  </>;
+
+  return <div className="space-y-5">
+    {error && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-error/30 p-3 text-sm"><span>Couldn’t load budget limits.</span><button type="button" className="min-h-11 text-primary" onClick={() => setRetry((value) => value + 1)}>Retry</button></div>}
+      <section aria-labelledby="budget-spending-title">
+        <div className="budget-section-heading"><h2 id="budget-spending-title">Monthly spending</h2></div>
+        <SpendingChart series={series} currency={settings.currency} activeMonth={month} label={`Six months of expenses ending ${formatMonthLabel(month)}`} />
+      </section>
+      {summary}
+      <section>
+        <div className="budget-section-heading"><h2>All categories</h2><BudgetSort value={sort} onChange={setSort} /></div>
+        {!canPerformServerActions && <p className="mb-3 text-sm text-on-surface-variant">Connect to edit your limits.</p>}
+        {ranked.length ? <div className="budget-category-list" aria-busy={loading}>{ranked.map((category) => {
+          const categoryLimit = monthBudgets.find((budget) => budget.category === category.name)?.limit ?? 0;
+          const usage = categoryLimit > 0 ? category.spent / categoryLimit * 100 : 0;
+          const over = categoryLimit > 0 && category.spent > categoryLimit;
+          return <button key={category.id} type="button" className={`budget-limit-row ${!category.includeInMonthlyBudget ? 'is-excluded' : ''}`} disabled={!category.includeInMonthlyBudget || pending || !canPerformServerActions} onClick={() => { setEditing({ category: category.name, limit: categoryLimit, month }); setLimit(categoryLimit ? String(categoryLimit) : ''); }} aria-label={category.includeInMonthlyBudget ? `Edit ${category.name} limit${categoryLimit ? `, ${formatCurrency(categoryLimit, settings.currency)}` : ''}` : `${category.name}, outside monthly budget`}>
+            <span className="budget-category-icon" style={{ backgroundColor: `${category.color}20`, color: category.color }}><MaterialIcon name={category.icon} className="text-[21px]" /></span>
+            <span className="min-w-0"><span className="budget-category-line"><span className="truncate">{category.name}</span><span className="budget-row-amount">{formatCurrency(category.spent, settings.currency)}</span></span>{category.includeInMonthlyBudget ? <><CategoryFill value={usage} color={over ? 'rgb(var(--color-error))' : category.color} label={categoryLimit > 0 ? `${Math.round(usage)}% of ${category.name} limit used` : 'No limit set'} /><span className={`budget-limit-meta ${over ? 'text-error' : 'text-on-surface-variant'}`}><span>{loading ? 'Loading…' : error ? 'Limit unavailable' : categoryLimit > 0 ? `of ${formatCurrency(categoryLimit, settings.currency)}` : 'Set limit'}</span><span>{categoryLimit > 0 && !pending ? over ? `${formatCurrency(category.spent - categoryLimit, settings.currency)} over` : `${Math.round(usage)}%` : <MaterialIcon name="edit" className="text-[14px]" />}</span></span></> : <span className="budget-excluded"><MaterialIcon name="pause_circle" className="text-[13px]" />Outside monthly budget</span>}</span>
+          </button>;
+        })}</div> : <div className="budget-empty"><MaterialIcon name="category" className="text-[28px] text-primary" /><h3>No budget categories yet</h3><p>Add a category above to set your first limit.</p><button type="button" onClick={onViewCategories} className="budget-text-action">Manage categories →</button></div>}
+      </section>
+    <EditorSheet open={Boolean(editing)} title={editing?.category ?? 'Budget limit'} onClose={() => { if (!saving) setEditing(null); }}>
+      <form className="space-y-5" onSubmit={handleSave}><p className="text-sm text-on-surface-variant">{editing ? formatMonthLabel(editing.month) : ''}</p><label className="block space-y-2 text-sm"><span>Monthly limit ({settings.currency})</span><input className="ledger-input" type="number" inputMode="decimal" min="0" step="0.01" required value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="0" disabled={saving} /></label><p className="text-xs text-on-surface-variant">Set to 0 to remove this limit.</p><Button type="submit" className="w-full" disabled={saving || !canPerformServerActions}>{saving ? 'Saving…' : 'Save limit'}</Button></form>
+    </EditorSheet>
+  </div>;
 }

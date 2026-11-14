@@ -12,9 +12,8 @@ interface BootScreenProps {
 function getCopy(variant: BootScreenVariant) {
   if (variant === 'error') {
     return {
-      title: 'Still setting things up',
-      description: 'This is taking a little longer than expected.',
-      progressWidth: '68%',
+      title: 'Unable to load your workspace',
+      description: 'Check your connection, then try again.',
       badgeIcon: 'sync_problem',
     };
   }
@@ -23,7 +22,6 @@ function getCopy(variant: BootScreenVariant) {
     return {
       title: 'Setting things up',
       description: 'Preparing your workspace. This can take a moment after inactivity.',
-      progressWidth: '78%',
       badgeIcon: 'autorenew',
     };
   }
@@ -31,7 +29,6 @@ function getCopy(variant: BootScreenVariant) {
   return {
     title: 'Setting things up',
     description: 'Getting your workspace ready.',
-    progressWidth: '46%',
     badgeIcon: 'hourglass_top',
   };
 }
@@ -45,14 +42,8 @@ export function BootScreen({
 
   return (
     <div className="relative min-h-screen overflow-hidden px-5 py-8 sm:px-6 lg:px-8">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="premium-grid absolute inset-0 opacity-50" />
-        <div className="absolute left-[-10%] top-[-6rem] h-64 w-64 rounded-full bg-primary/18 blur-3xl sm:h-80 sm:w-80" />
-        <div className="absolute right-[-10%] top-[14%] h-72 w-72 rounded-full bg-secondary/16 blur-3xl sm:h-96 sm:w-96" />
-      </div>
-
       <div className="relative mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl items-center justify-center">
-        <div className="w-full max-w-2xl rounded-[2.4rem] border border-outline-variant/70 bg-surface-container-lowest/88 p-6 shadow-ambient backdrop-blur-2xl sm:p-8">
+        <div className="w-full max-w-2xl rounded-xl border border-outline-variant bg-surface-container-lowest p-6 sm:p-8">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-on-surface text-background">
               <MaterialIcon
@@ -83,22 +74,15 @@ export function BootScreen({
             </div>
           </div>
 
-          <div className="mt-8">
-            <div className="h-3 overflow-hidden rounded-full bg-surface-container-high">
-              <div
-                className={`h-full rounded-full bg-primary transition-all duration-700 ${
-                  variant === 'waking-server' ? 'animate-pulse' : ''
-                }`}
-                style={{ width: copy.progressWidth }}
-              />
-            </div>
-            <p className="mt-3 text-sm text-on-surface-variant">
-              {variant === 'error' ? 'Waiting for setup to finish.' : 'Setting up your workspace...'}
+          {variant !== 'error' && (
+            <p role="status" className="mt-6 flex items-center gap-3 text-sm text-on-surface-variant">
+              <MaterialIcon name="autorenew" className="animate-spin text-[20px]" />
+              Connecting to your workspace…
             </p>
-          </div>
+          )}
 
           {errorMessage ? (
-            <div className="mt-5 rounded-[1.4rem] border border-error/20 bg-error/6 px-4 py-3 text-sm text-on-surface">
+            <div role="alert" className="mt-5 rounded-lg border border-error/20 bg-error/6 px-4 py-3 text-sm text-on-surface">
               {errorMessage}
             </div>
           ) : null}

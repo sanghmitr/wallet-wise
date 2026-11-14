@@ -29,7 +29,7 @@ export function PaymentMethodSpendChart({
   return (
     <Card className="bg-surface-container-low">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-bold text-on-surface sm:text-lg">
+        <h3 className="text-base font-semibold text-on-surface sm:text-lg">
           Payment Method Spend
         </h3>
         <MaterialIcon name="payments" className="text-on-surface-variant" />
@@ -89,7 +89,7 @@ export function PaymentMethodSpendChart({
               />
               <span className="truncate">{item.name}</span>
             </div>
-            <span className="shrink-0 font-bold text-on-surface">
+            <span className="shrink-0 font-semibold text-on-surface">
               {formatCompactCurrency(item.value, settings.currency)}
             </span>
           </div>

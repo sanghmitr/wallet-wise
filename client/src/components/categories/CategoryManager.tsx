@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { EditorSheet } from '@/components/ui/EditorSheet';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
@@ -39,17 +40,27 @@ const initialForm = {
   includeInMonthlyBudget: true,
 };
 
-export function CategoryManager() {
+export function CategoryManager({ embedded = false, createRequest = 0, onCreateHandled }: { embedded?: boolean; createRequest?: number; onCreateHandled?: () => void }) {
   const {
     categories,
-    expenses,
     saveCategory,
     deleteCategory,
     canPerformServerActions,
   } = useAppData();
+  const sortedCategories = [...categories].sort((a, b) => a.name.localeCompare(b.name));
+  const [saving, setSaving] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [draft, setDraft] = useState(initialForm);
   const [editing, setEditing] = useState<Category | null>(null);
   const formCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!createRequest) return;
+    setDraft(initialForm);
+    setEditing(null);
+    setEditorOpen(true);
+    onCreateHandled?.();
+  }, [createRequest, onCreateHandled]);
 
   function focusComposer() {
     requestAnimationFrame(() => {
@@ -67,10 +78,12 @@ export function CategoryManager() {
 
   function startNewCategory() {
     resetForm();
+    setEditorOpen(true);
     focusComposer();
   }
 
   function startEditingCategory(category: Category) {
+    setEditorOpen(true);
     setEditing(category);
     setDraft({
       name: category.name,
@@ -88,31 +101,23 @@ export function CategoryManager() {
       return;
     }
 
-    const saved = await saveCategory(
-      {
-        name: draft.name.trim(),
-        icon: draft.icon,
-        color: draft.color,
-        includeInMonthlyBudget: draft.includeInMonthlyBudget,
-      },
-      editing?.id,
-    );
-
-    if (saved) {
-      resetForm();
-    }
+    setSaving(true);
+    try {
+      const saved = await saveCategory({ name: draft.name.trim(), icon: draft.icon, color: draft.color, includeInMonthlyBudget: draft.includeInMonthlyBudget }, editing?.id);
+      if (saved) { resetForm(); setEditorOpen(false); }
+    } finally { setSaving(false); }
   }
 
   return (
-    <div className="grid gap-6 pt-2 sm:pt-0 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className={embedded ? 'space-y-6' : 'space-y-6 pt-2 sm:pt-0'}>
       <section>
-        <header className="mb-8">
-          <div className="flex items-end justify-between gap-4">
+        {!embedded && <header className="mb-8">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
                 Library
               </p>
-              <h1 className="mt-1 text-[1.7rem] font-extrabold tracking-tight text-on-surface sm:text-3xl">
+              <h1 className="mt-1 text-[1.7rem] font-semibold tracking-tight text-on-surface sm:text-3xl">
                 Categories
               </h1>
             </div>
@@ -120,106 +125,32 @@ export function CategoryManager() {
             <Button
               className="gap-2"
               onClick={startNewCategory}
-              disabled={!canPerformServerActions}
+              disabled={saving || !canPerformServerActions}
             >
               <MaterialIcon name="add" filled className="text-[18px]" />
               New Category
             </Button>
           </div>
-        </header>
+        </header>}
 
-        {!categories.length ? (
-          <EmptyState
-            title="No categories yet"
-            description="Create your first category to organize spending, budgets, and smarter AI summaries."
-            actionLabel="Create Category"
-            onAction={startNewCategory}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {categories.map((category) => {
-              const transactionCount = expenses.filter(
-                (expense) => expense.category === category.name,
-              ).length;
+        {!categories.length ? <EmptyState title="No categories yet" description="Add your first category to organize spending." actionLabel="Add category" onAction={startNewCategory} /> : <div className="category-library">
+          {[true, false].map((included) => {
+            const group = sortedCategories.filter((category) => category.includeInMonthlyBudget === included);
+            if (!group.length) return null;
+            return <section key={String(included)}><div className="budget-section-heading"><h2>{included ? 'In monthly budget' : 'Outside monthly budget'}</h2><span className="section-caption">{group.length}</span></div><div className="category-library-grid">
+              {group.map((category) => <div className="category-library-tile" key={category.id}>
+                <button type="button" className="category-library-edit" onClick={() => startEditingCategory(category)} disabled={saving || !canPerformServerActions} aria-label={`Edit ${category.name}`}><span className="budget-category-icon" style={{ backgroundColor: `${category.color}20`, color: category.color }}><MaterialIcon name={category.icon} className="text-[23px]" /></span><span>{category.name}</span></button>
+                <details className="ledger-row-menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}><summary className="ledger-icon-button" aria-label={`Actions for ${category.name}`}><MaterialIcon name="more_vert" className="text-[19px]" /></summary><div className="ledger-menu-options"><button type="button" disabled={saving || !canPerformServerActions} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); startEditingCategory(category); }}><MaterialIcon name="edit" className="text-[18px]" />Edit category</button><button type="button" className="text-error" disabled={saving || !canPerformServerActions} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteCategory(category.id); }}><MaterialIcon name="delete" className="text-[18px]" />Delete category</button></div></details>
+              </div>)}
+            </div></section>;
+          })}
+        </div>}
 
-              return (
-                <Card
-                  key={category.id}
-                  className="group flex items-center justify-between bg-surface-container-lowest"
-                >
-                  <div className="flex items-center gap-5">
-                    <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-container-high text-primary">
-                      <MaterialIcon name={category.icon} className="text-[24px]" />
-                      <span
-                        className="absolute -right-1 -top-1 h-4 w-4 rounded-full border-2 border-white"
-                        style={{ backgroundColor: category.color }}
-                      />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-on-surface">
-                        {category.name}
-                      </h3>
-                      <p className="text-sm font-medium text-on-surface-variant">
-                        {transactionCount} transactions
-                      </p>
-                      <p
-                        className={`mt-1 text-[11px] font-bold uppercase tracking-[0.18em] ${
-                          category.includeInMonthlyBudget
-                            ? 'text-tertiary'
-                            : 'text-secondary'
-                        }`}
-                      >
-                        {category.includeInMonthlyBudget
-                          ? 'Budget tracked'
-                          : 'Budget excluded'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 opacity-100 transition lg:opacity-0 lg:group-hover:opacity-100">
-                    <button
-                      onClick={() => startEditingCategory(category)}
-                      disabled={!canPerformServerActions}
-                      className="rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary"
-                    >
-                      <MaterialIcon name="edit" className="text-[18px]" />
-                    </button>
-                    <button
-                      onClick={() => deleteCategory(category.id)}
-                      disabled={!canPerformServerActions}
-                      className="rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low hover:text-error disabled:opacity-45"
-                    >
-                      <MaterialIcon name="delete" className="text-[18px]" />
-                    </button>
-                  </div>
-                </Card>
-              );
-            })}
-
-          </div>
-        )}
       </section>
 
       <aside className="space-y-6">
+        <EditorSheet open={editorOpen} title={editing ? 'Edit category' : 'New category'} onClose={() => { if (!saving) setEditorOpen(false); }}>
         <Card ref={formCardRef} className="bg-surface-container-low">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
-                {editing ? 'Edit Category' : 'New Category'}
-              </p>
-              <h2 className="mt-2 text-xl font-extrabold tracking-tight text-on-surface">
-                {editing ? editing.name : 'Define a new category'}
-              </h2>
-            </div>
-            <Button
-              variant="secondary"
-              onClick={resetForm}
-              disabled={!canPerformServerActions}
-            >
-              Clear
-            </Button>
-          </div>
-
           {!canPerformServerActions ? (
             <div className="mt-4 rounded-[1.25rem] border border-outline-variant/20 bg-surface-container-lowest px-4 py-3 text-sm text-on-surface-variant">
               Category changes are disabled until the backend is online.
@@ -228,15 +159,17 @@ export function CategoryManager() {
 
           <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
             <label className="block">
-              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">
                 Name
               </span>
               <input
+                required
+                maxLength={80}
                 value={draft.name}
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, name: event.target.value }))
                 }
-                disabled={!canPerformServerActions}
+                disabled={saving || !canPerformServerActions}
                 className="mt-3 w-full rounded-[1.25rem] border-none bg-surface-container-lowest px-4 py-3 text-sm font-medium text-on-surface outline-none"
                 placeholder="Food"
               />
@@ -252,7 +185,7 @@ export function CategoryManager() {
                     includeInMonthlyBudget: event.target.checked,
                   }))
                 }
-                disabled={!canPerformServerActions}
+                disabled={saving || !canPerformServerActions}
                 className="mt-1 h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary/30"
               />
               <span className="block">
@@ -266,17 +199,20 @@ export function CategoryManager() {
               </span>
             </label>
 
+            <details><summary className="min-h-11 cursor-pointer text-sm font-medium text-on-surface-variant">Icon and color</summary>
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">
                 Icon
               </span>
               <div className="mt-3 grid grid-cols-4 gap-3">
                 {iconOptions.map((icon) => (
                   <button
                     key={icon}
+                    aria-label={icon.replace(/_/g, ' ')}
+                    aria-pressed={draft.icon === icon}
                     type="button"
                     onClick={() => setDraft((current) => ({ ...current, icon }))}
-                    disabled={!canPerformServerActions}
+                    disabled={saving || !canPerformServerActions}
                     className={`flex h-12 w-full items-center justify-center rounded-2xl transition ${
                       draft.icon === icon
                         ? 'bg-primary text-on-primary'
@@ -290,17 +226,19 @@ export function CategoryManager() {
             </div>
 
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">
                 Accent
               </span>
-              <div className="mt-3 grid grid-cols-6 gap-3">
+              <div className="mt-3 grid grid-cols-5 gap-2">
                 {colorOptions.map((color) => (
                   <button
                     key={color}
+                    aria-label={`Color ${color}`}
+                    aria-pressed={draft.color === color}
                     type="button"
                     onClick={() => setDraft((current) => ({ ...current, color }))}
-                    disabled={!canPerformServerActions}
-                    className="h-10 w-10 rounded-full border-4 border-white shadow-ambient"
+                    disabled={saving || !canPerformServerActions}
+                    className="h-11 w-full rounded-full border-4 border-white shadow-ambient"
                     style={{
                       backgroundColor: color,
                       outline:
@@ -311,40 +249,15 @@ export function CategoryManager() {
               </div>
             </div>
 
-            <Button type="submit" className="w-full" disabled={!canPerformServerActions}>
-              {editing ? 'Update Category' : 'Create Category'}
+            </details>
+            <Button type="submit" className="w-full" disabled={saving || !canPerformServerActions}>
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Add category'}
             </Button>
           </form>
         </Card>
 
-        <Card className="bg-primary text-on-primary">
-          <div className="flex items-start gap-3">
-            <MaterialIcon name="auto_awesome" filled className="text-[22px]" />
-            <div>
-              <h3 className="text-base font-bold">Optimization Tip</h3>
-              <p className="mt-2 text-sm leading-6 text-white/80">
-                Merge overlapping categories where possible. Cleaner taxonomy
-                improves dashboard accuracy and AI query results.
-              </p>
-            </div>
-          </div>
-        </Card>
+        </EditorSheet>
 
-        <Card className="bg-surface-container-lowest">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[1rem] bg-primary-container text-primary">
-              <MaterialIcon name="savings" className="text-[20px]" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-on-surface">Budget Exclusions</h3>
-              <p className="mt-2 text-sm leading-6 text-on-surface-variant">
-                Excluded categories still appear in transactions, filters, and charts,
-                but they do not affect monthly budget remaining, budget cards, or
-                budget warnings.
-              </p>
-            </div>
-          </div>
-        </Card>
       </aside>
     </div>
   );

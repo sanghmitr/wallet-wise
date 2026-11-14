@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
@@ -138,8 +139,8 @@ export function PaymentMethodPage() {
       <EmptyState
         title="Payment method not found"
         description="This payment method may have been deleted or is not available for the current account."
-        actionLabel="Back to Profile"
-        onAction={() => navigate('/profile')}
+        actionLabel="Back to Payments"
+        onAction={() => navigate('/payments')}
       />
     );
   }
@@ -196,81 +197,23 @@ export function PaymentMethodPage() {
   }
 
   return (
-    <div className="space-y-8 animate-float-in">
+    <div className="space-y-5 animate-float-in">
       <header className="space-y-4">
         <Link
-          to="/profile"
+          to="/payments"
           className="inline-flex items-center gap-2 rounded-full bg-surface-container-low px-4 py-2 text-sm font-semibold text-on-surface transition hover:bg-surface-container"
         >
           <MaterialIcon name="arrow_back" className="text-[18px]" />
-          Back to Profile
+          Back to Payments
         </Link>
 
-        <Card className="overflow-hidden bg-surface-container-low">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-[1.5rem] bg-surface-container-high text-primary">
-                <MaterialIcon name={meta.icon} className="text-[30px]" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
-                  Payment Method
-                </p>
-                <h1 className="mt-2 text-[1.7rem] font-extrabold tracking-tight text-on-surface sm:text-3xl">
-                  {activePaymentMethod.name}
-                </h1>
-                <p className="mt-2 text-sm leading-6 text-on-surface-variant">
-                  {meta.label} history with month and custom date filters for
-                  reviewing billing cycles, statement periods, and recent usage.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:min-w-[420px]">
-              <div className="rounded-[1.5rem] bg-surface-container-lowest p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
-                  Type
-                </p>
-                <p className="mt-2 text-base font-bold text-on-surface">
-                  {meta.label}
-                </p>
-              </div>
-              <div className="rounded-[1.5rem] bg-surface-container-lowest p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
-                  Filtered Spend
-                </p>
-                <p className="mt-2 text-base font-bold text-on-surface">
-                  {formatCurrency(totalSpent, settings.currency)}
-                </p>
-              </div>
-              <div className="rounded-[1.5rem] bg-surface-container-lowest p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
-                  Last Used
-                </p>
-                <p className="mt-2 text-base font-bold text-on-surface">
-                  {latestExpense ? formatExpenseDate(latestExpense.date) : 'No transactions'}
-                </p>
-              </div>
-              {isCreditCard ? (
-                <div className="rounded-[1.5rem] bg-surface-container-lowest p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
-                    Billing Cycle
-                  </p>
-                  <p className="mt-2 text-base font-bold text-on-surface">
-                    {activePaymentMethod.billingCycleDay
-                      ? `Day ${activePaymentMethod.billingCycleDay}`
-                      : 'Not set'}
-                  </p>
-                  <p className="mt-1 text-xs text-on-surface-variant">
-                    {activePaymentMethod.billingCycleDay
-                      ? `Closes every ${formatBillingCycleDayLabel(activePaymentMethod.billingCycleDay)}`
-                      : 'Set the billing cycle day in Profile to unlock statement filtering.'}
-                  </p>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </Card>
+        {isCreditCard && <Link to={`/payments?method=${encodeURIComponent(activePaymentMethod.id)}&view=analytics`} className="choice-chip"><MaterialIcon name="credit_card" />Card analytics →</Link>}
+        <div>
+          <div className="flex items-center gap-3"><MaterialIcon name={meta.icon} className="text-[24px] text-primary" /><h1 className="text-2xl font-semibold">{activePaymentMethod.name}</h1></div>
+          <p className="mt-2 text-sm text-on-surface-variant">{meta.label}{latestExpense ? ` · Last used ${formatExpenseDate(latestExpense.date)}` : ' · No expenses yet'}</p>
+          <p className="mt-4 text-3xl font-semibold tabular-nums">{formatCurrency(totalSpent, settings.currency)}</p>
+          <p className="mt-1 text-xs text-on-surface-variant">Spending in selected range</p>
+        </div>
       </header>
 
       {isCreditCard ? (
@@ -278,10 +221,10 @@ export function PaymentMethodPage() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
                   Billing Cycle View
                 </p>
-                <h2 className="mt-2 text-xl font-extrabold tracking-tight text-on-surface">
+                <h2 className="mt-2 text-xl font-semibold tracking-tight text-on-surface">
                   Review statement windows
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-on-surface-variant">
@@ -295,7 +238,7 @@ export function PaymentMethodPage() {
                 </div>
               ) : (
                 <Link
-                  to="/profile"
+                  to="/payments"
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-on-primary shadow-ambient"
                 >
                   <MaterialIcon name="edit" className="text-[18px]" />
@@ -329,7 +272,7 @@ export function PaymentMethodPage() {
 
             {billingCycleView === 'month' && hasBillingCycle ? (
               <label className="flex max-w-[220px] flex-col gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-on-surface-variant">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant">
                   Billing Cycle Month
                 </span>
                 <input
@@ -358,7 +301,7 @@ export function PaymentMethodPage() {
                   Billing cycle is not configured yet
                 </p>
                 <p className="mt-1 text-xs text-on-surface-variant">
-                  Set a billing cycle day for this credit card in Profile, then you can
+                  Set a billing cycle day for this credit card in Payments, then you can
                   view transactions by current cycle, previous cycle, or billing month.
                 </p>
               </div>
@@ -393,7 +336,7 @@ export function PaymentMethodPage() {
         <Card className="bg-surface-container-low">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-on-surface-variant">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant">
                 Filters
               </p>
               <p className="mt-2 text-sm leading-6 text-on-surface-variant">
@@ -402,25 +345,10 @@ export function PaymentMethodPage() {
             </div>
 
             {visibleCategories.length ? (
-              <label className="flex min-w-[220px] flex-col gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-on-surface-variant">
-                  Category
-                </span>
-                <select
-                  value={selectedCategory}
-                  onChange={(event) =>
-                    setSelectedCategory(event.target.value as string | 'all')
-                  }
-                  className="rounded-[1rem] border-none bg-surface-container-lowest px-4 py-3 text-sm font-medium text-on-surface outline-none"
-                >
-                  <option value="all">All Categories</option>
-                  {visibleCategories.map((item) => (
-                    <option key={item.id} value={item.name}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="min-w-0">
+                <ChoiceChips label="Filter by category" value={selectedCategory} onChange={setSelectedCategory}
+                  options={[{ value: 'all', label: 'All categories' }, ...visibleCategories.map((category) => ({ value: category.name, label: category.name, icon: category.icon }))]} />
+              </div>
             ) : null}
           </div>
         </Card>

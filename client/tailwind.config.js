@@ -33,9 +33,9 @@ export default {
           'rgb(var(--color-on-secondary-container) / <alpha-value>)',
       },
       borderRadius: {
-        DEFAULT: '1rem',
-        lg: '1.5rem',
-        xl: '2rem',
+        DEFAULT: '0.5rem',
+        lg: '0.5rem',
+        xl: '0.75rem',
         '2xl': '2rem',
         '3xl': '2.5rem',
       },
@@ -43,8 +43,8 @@ export default {
         ambient: '0 24px 80px rgba(17, 20, 33, 0.08)',
       },
       fontFamily: {
-        sans: ['Sora', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['Sora', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-app)'],
+        display: ['var(--font-app)'],
       },
       keyframes: {
         floatIn: {
