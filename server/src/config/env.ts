@@ -57,6 +57,7 @@ export const env = {
   defaultUserId: process.env.DEFAULT_USER_ID || 'demo-user',
   geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  chatTimeZone: process.env.CHAT_TIME_ZONE || 'Asia/Kolkata',
   requireFirebaseAuth: parseBoolean(
     process.env.REQUIRE_FIREBASE_AUTH,
     isProduction,
