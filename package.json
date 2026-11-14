@@ -11,6 +11,9 @@
     "dev:server": "npm --workspace server run dev",
     "build": "npm run build:server && npm run build:client",
     "build:client": "npm --workspace client run build",
-    "build:server": "npm --workspace server run build"
+    "build:server": "npm --workspace server run build",
+    "test:cards": "tsc --target ES2020 --module commonjs --moduleResolution node --skipLibCheck --outDir node_modules/.cache/wallet-wise-card-tests client/src/utils/card-analytics.ts && node --test scripts/card-analytics.test.cjs",
+    "test:budgets": "tsc --target ES2020 --module commonjs --moduleResolution node --skipLibCheck --outDir node_modules/.cache/wallet-wise-budget-tests client/src/utils/budget-analytics.ts && node --test scripts/budget-analytics.test.cjs",
+    "test:insights": "tsc --target ES2020 --module commonjs --moduleResolution node --skipLibCheck --outDir node_modules/.cache/wallet-wise-insight-tests client/src/utils/spending-insights.ts && node --test scripts/spending-insights.test.cjs"
   }
 }

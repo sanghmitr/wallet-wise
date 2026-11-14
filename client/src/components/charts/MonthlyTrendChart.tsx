@@ -14,7 +14,7 @@ export function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
   return (
     <Card className="bg-surface-container-low">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-bold text-on-surface sm:text-lg">Monthly Trend</h3>
+        <h3 className="text-base font-semibold text-on-surface sm:text-lg">Monthly Trend</h3>
         <MaterialIcon name="more_horiz" className="text-on-surface-variant" />
       </div>
 

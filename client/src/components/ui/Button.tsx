@@ -15,9 +15,9 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center rounded-full border px-6 py-3.5 font-display text-[0.95rem] font-medium tracking-[-0.01em] transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center min-h-11 rounded-lg border px-5 py-3 font-display text-[0.95rem] font-medium tracking-[-0.01em] transition duration-200 active:scale-[.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
         variant === 'primary' &&
-          'border-on-surface bg-on-surface text-background hover:opacity-90',
+          'border-primary bg-primary text-on-primary hover:bg-primary-dim',
         variant === 'secondary' &&
           'border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low',
         variant === 'ghost' &&

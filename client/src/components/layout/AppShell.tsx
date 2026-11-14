@@ -1,4 +1,5 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { ViewTransition } from '@/components/ui/ViewTransition';
 import { AddExpenseModal } from '@/components/expenses/AddExpenseModal';
 import { Button } from '@/components/ui/Button';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
@@ -10,6 +11,7 @@ import {
 import { useAppData } from '@/store/AppDataContext';
 
 export function AppShell() {
+  const { pathname } = useLocation();
   const {
     openCreateExpense,
     signOut,
@@ -24,7 +26,6 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen font-display">
-      <div className="app-shell-backdrop" />
       <MobileTopBar
         onSignOut={() => void signOut()}
         serverStatus={serverStatus}
@@ -34,10 +35,11 @@ export function AppShell() {
         onAddExpense={openCreateExpense}
         onSignOut={() => void signOut()}
         serverStatus={serverStatus}
+        isAddDisabled={!isServerReady}
         onWakeServer={() => void wakeServer()}
       />
 
-      <main className="relative mx-auto max-w-7xl px-5 pb-28 pt-24 sm:px-6 lg:ml-[19rem] lg:px-8 lg:pb-10 lg:pt-6">
+      <main className="app-content relative mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:ml-[15rem] lg:px-8 lg:pb-10 lg:pt-8">
         {bootstrapError ? (
           <div className="mb-6 rounded-[1.5rem] border border-error/20 bg-error/6 px-5 py-4 text-sm text-error shadow-ambient">
             {bootstrapError}
@@ -83,7 +85,7 @@ export function AppShell() {
             </div>
           </div>
         ) : null}
-        <Outlet />
+        <ViewTransition viewKey={pathname}><Outlet /></ViewTransition>
       </main>
 
       <BottomNavigation

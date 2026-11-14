@@ -44,17 +44,17 @@ export function SummaryCards({
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-white/70">
             {heading}
           </p>
-          <h2 className="mt-3 text-3xl font-black tracking-[-0.04em] sm:text-4xl md:text-5xl">
+          <h2 className="metric-value mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl md:text-5xl">
             {formatCurrency(totalSpent, settings.currency)}
           </h2>
-          <div className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-white/70 sm:text-[11px]">
+          <div className="mt-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70 sm:text-[11px]">
             <MaterialIcon name="public" className="text-sm" />
             {settings.currency} / Selected currency
           </div>
           <p className="mt-4 max-w-xl text-sm leading-6 text-white/78">
             {description}
           </p>
-          <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-[rgba(255,248,242,0.16)] px-3 py-1 text-[11px] font-bold backdrop-blur-md">
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-[rgba(255,248,242,0.16)] px-3 py-1 text-[11px] font-semibold backdrop-blur-md">
             <MaterialIcon
               name={showBudgetMetrics ? 'timeline' : 'calendar_month'}
               className="text-sm"
@@ -69,10 +69,10 @@ export function SummaryCards({
       <div className="grid gap-4">
         {showBudgetMetrics ? (
           <Card className="bg-surface-container-lowest">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
               Remaining Budget
             </p>
-            <h3 className="mt-2 text-xl font-bold tracking-tight text-on-surface sm:text-2xl">
+            <h3 className="metric-value mt-2 text-xl font-semibold tracking-tight text-on-surface sm:text-2xl">
               {formatCurrency(remainingBudget, settings.currency)}
             </h3>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-container-highest">
@@ -89,10 +89,10 @@ export function SummaryCards({
 
         <Card className="flex items-center justify-between bg-surface-container-lowest">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
               Top Category
             </p>
-            <h3 className="mt-1 text-lg font-bold text-on-surface sm:text-xl">
+            <h3 className="mt-1 text-lg font-semibold text-on-surface sm:text-xl">
               {topCategory?.name ?? 'No expenses'}
             </h3>
             <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">

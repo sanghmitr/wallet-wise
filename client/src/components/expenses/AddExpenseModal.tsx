@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { Button } from '@/components/ui/Button';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
 import { getCurrencySymbol } from '@/lib/format';
@@ -62,6 +63,15 @@ export function AddExpenseModal() {
     wakeServer,
     isWakingServer,
   } = useAppData();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const selectedCardId = searchParams.get('method') ?? searchParams.get('card');
+  const initialPaymentMethods = useMemo(() => {
+    if (location.pathname !== '/payments' && location.pathname !== '/cards') return paymentMethods;
+    const selected = paymentMethods.find((method) => method.id === selectedCardId);
+    return selected ? [selected] : paymentMethods;
+  }, [location.pathname, selectedCardId, paymentMethods]);
   const amountInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
@@ -105,8 +115,8 @@ export function AddExpenseModal() {
       return;
     }
 
-    reset(buildDefaultExpenseValues(categories, paymentMethods));
-  }, [categories, editingExpense, isExpenseModalOpen, paymentMethods, reset]);
+    reset(buildDefaultExpenseValues(categories, initialPaymentMethods));
+  }, [categories, editingExpense, isExpenseModalOpen, initialPaymentMethods, reset]);
 
   useEffect(() => {
     if (!isExpenseModalOpen || editingExpense || typeof window === 'undefined') {
@@ -126,6 +136,33 @@ export function AddExpenseModal() {
     };
   }, [editingExpense, isExpenseModalOpen]);
 
+  useEffect(() => {
+    if (!isExpenseModalOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    function handleDialogKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') closeExpenseModal();
+      if (event.key !== 'Tab') return;
+      const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not([type="hidden"]), select, textarea, a[href]',
+      ) ?? []).filter((element) => element.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first?.focus();
+      }
+    }
+    document.addEventListener('keydown', handleDialogKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleDialogKey);
+      previousFocus?.focus();
+    };
+  }, [isExpenseModalOpen, closeExpenseModal]);
+
   if (!isExpenseModalOpen) {
     return null;
   }
@@ -139,18 +176,18 @@ export function AddExpenseModal() {
     await saveExpense(values, editingExpense?.id);
 
     if (!editingExpense) {
-      reset(buildDefaultExpenseValues(categories, paymentMethods));
+      reset(buildDefaultExpenseValues(categories, initialPaymentMethods));
     }
   });
 
   function openCategoryManager() {
     closeExpenseModal();
-    navigate('/categories');
+    navigate('/budgets?view=categories');
   }
 
-  function openProfileManager() {
+  function openPaymentManager() {
     closeExpenseModal();
-    navigate('/profile');
+    navigate('/payments');
   }
 
   function selectPaymentMethod(paymentMethod: PaymentMethod) {
@@ -160,17 +197,18 @@ export function AddExpenseModal() {
   }
 
   return (
-    <div className="modal-screen-overlay fixed inset-0 z-50 overflow-y-auto backdrop-blur-xl">
-      <div className="mx-auto min-h-screen max-w-2xl bg-background">
-        <header className="glass-panel sticky top-0 z-10 flex items-center justify-between px-4 py-4 sm:px-6">
+    <div className="fixed inset-0 z-50 bg-background/90">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="expense-title" className="expense-sheet mx-auto flex max-w-2xl flex-col bg-background">
+        <header className="flex shrink-0 items-center justify-between border-b border-outline-variant bg-surface-container-lowest px-4 py-2 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               onClick={closeExpenseModal}
-              className="rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low"
+              aria-label="Close expense form"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-on-surface-variant transition hover:bg-surface-container-low"
             >
               <MaterialIcon name="close" />
             </button>
-            <h2 className="text-lg font-extrabold tracking-tight text-on-surface">
+            <h2 id="expense-title" className="text-lg font-semibold tracking-tight text-on-surface">
               {editingExpense ? 'Edit Transaction' : 'Add Transaction'}
             </h2>
           </div>
@@ -182,11 +220,11 @@ export function AddExpenseModal() {
 
         <form
           onSubmit={submitExpense}
-          className="px-4 pb-40 pt-6 sm:px-6 sm:pb-44 sm:pt-8"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 sm:py-6"
         >
           {!canPerformServerActions ? (
             <div className="mb-6 rounded-[1.5rem] border border-outline-variant/20 bg-surface-container-low p-4">
-              <p className="text-sm font-bold text-on-surface">
+              <p className="text-sm font-semibold text-on-surface">
                 Wake the server before saving a transaction.
               </p>
               <p className="mt-1 text-sm text-on-surface-variant">
@@ -212,21 +250,24 @@ export function AddExpenseModal() {
           <input type="hidden" {...register('paymentMethodName')} />
           <input type="hidden" {...register('source')} />
 
-          <section className="mb-8 text-center sm:mb-10">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
-              AMOUNT
-            </p>
+          <section className="mb-5 text-center sm:mb-6">
+            <label htmlFor="expense-amount" className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
+              Amount
+            </label>
             <div className="flex items-center justify-center gap-2">
               <span className="text-3xl font-light text-on-surface sm:text-4xl">
                 {getCurrencySymbol(settings.currency)}
               </span>
               <input
+                id="expense-amount"
+                aria-invalid={Boolean(errors.amount)}
+                aria-describedby={errors.amount ? 'amount-error' : undefined}
                 autoFocus={!editingExpense}
                 type="number"
                 step="0.01"
                 inputMode="decimal"
                 placeholder="0.00"
-                className="w-full border-none bg-transparent text-center text-5xl font-extrabold tracking-[-0.04em] text-primary outline-none placeholder:text-surface-dim sm:text-6xl"
+                className="w-full border-none bg-transparent text-center text-5xl font-semibold tracking-[-0.04em] text-primary outline-none placeholder:text-surface-dim sm:text-6xl"
                 {...amountField}
                 ref={(element) => {
                   amountField.ref(element);
@@ -235,19 +276,19 @@ export function AddExpenseModal() {
               />
             </div>
             {errors.amount ? (
-              <p className="mt-2 text-sm text-error">{errors.amount.message}</p>
+              <p id="amount-error" role="alert" className="mt-2 text-sm text-error">{errors.amount.message}</p>
             ) : null}
           </section>
 
-          <section className="mb-8">
+          <section className="mb-5">
             <div className="mb-4 flex items-end justify-between">
-              <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-surface-variant">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">
                 CATEGORY
               </h3>
               <button
                 type="button"
                 onClick={openCategoryManager}
-                className="rounded-full bg-primary-container px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-primary transition hover:bg-surface-container-high"
+                className="min-h-11 rounded-lg bg-primary-container px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary transition hover:bg-surface-container-high"
               >
                 Manage
               </button>
@@ -269,39 +310,8 @@ export function AddExpenseModal() {
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4">
-                {categories.map((category) => (
-                  <button
-                    key={category.id}
-                    type="button"
-                    onClick={() =>
-                      setValue('category', category.name, { shouldValidate: true })
-                    }
-                    className="flex flex-col items-center gap-2"
-                  >
-                    <div
-                      className={cn(
-                        'flex h-12 w-12 items-center justify-center rounded-[1rem] shadow-ambient transition sm:h-14 sm:w-14 sm:rounded-2xl',
-                        selectedCategory === category.name
-                          ? 'bg-primary text-on-primary'
-                          : 'bg-surface-container-lowest text-primary',
-                      )}
-                    >
-                      <MaterialIcon name={category.icon} className="text-[20px] sm:text-[24px]" />
-                    </div>
-                    <span
-                      className={cn(
-                        'text-center text-[10px] leading-4 sm:text-[11px]',
-                        selectedCategory === category.name
-                          ? 'font-bold text-primary'
-                          : 'font-medium text-on-surface-variant',
-                      )}
-                    >
-                      {category.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <ChoiceChips label="Choose category" value={selectedCategory} onChange={(value) => setValue('category', value, { shouldValidate: true })} wrap
+                options={categories.map((category) => ({ value: category.name, label: category.name, icon: category.icon }))} />
             )}
             {errors.category ? (
               <p className="mt-3 text-sm text-error">{errors.category.message}</p>
@@ -309,15 +319,15 @@ export function AddExpenseModal() {
           </section>
 
           <section className="grid gap-4">
-            <label className="rounded-[1.5rem] bg-surface-container-low p-4 sm:rounded-[2rem] sm:p-6">
+            <div className="rounded-xl bg-surface-container-low p-3 sm:p-4">
               <div className="flex items-end justify-between gap-4">
-                <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">
                   Payment Method
                 </span>
                 <button
                   type="button"
-                  onClick={openProfileManager}
-                  className="rounded-full bg-primary-container px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-primary transition hover:bg-surface-container-high"
+                  onClick={openPaymentManager}
+                  className="min-h-11 rounded-lg bg-primary-container px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary transition hover:bg-surface-container-high"
                 >
                   Manage
                 </button>
@@ -327,19 +337,19 @@ export function AddExpenseModal() {
                 <div className="mt-3 rounded-[1.25rem] bg-surface-container-lowest p-4">
                   <p className="text-sm leading-6 text-on-surface">
                     Add at least one card name, UPI handle, or cash wallet in
-                    Profile before saving transactions.
+                    Payments before saving transactions.
                   </p>
                   <Button
                     type="button"
                     className="mt-4 gap-2"
-                    onClick={openProfileManager}
+                    onClick={openPaymentManager}
                   >
                     <MaterialIcon name="person" className="text-[18px]" />
-                    Open Profile
+                    Open Payments
                   </Button>
                 </div>
               ) : (
-                <div className="mt-3 space-y-3">
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   {paymentMethods.map((paymentMethod) => {
                     const isSelected = selectedPaymentMethodId === paymentMethod.id;
 
@@ -347,14 +357,15 @@ export function AddExpenseModal() {
                       <button
                         key={paymentMethod.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => selectPaymentMethod(paymentMethod)}
-                        className={`flex w-full items-center justify-between rounded-[1rem] px-4 py-3.5 text-left transition sm:rounded-[1.25rem] sm:py-4 ${
+                        className={`flex w-full items-center justify-between min-h-14 min-w-0 gap-2 rounded-lg px-3 py-3 text-left transition sm:rounded-[1.25rem] sm:py-4 ${
                           isSelected
                             ? 'bg-primary text-on-primary shadow-ambient'
                             : 'bg-surface-container-lowest text-on-surface'
                         }`}
                       >
-                        <span className="flex items-center gap-3">
+                        <span className="flex min-w-0 items-center gap-2">
                           <span className="flex h-10 w-10 items-center justify-center rounded-[1rem] bg-surface-container-lowest/70 text-primary sm:h-11 sm:w-11 sm:rounded-2xl">
                             <MaterialIcon
                               name={
@@ -364,7 +375,7 @@ export function AddExpenseModal() {
                             />
                           </span>
                           <span>
-                            <span className="block text-sm font-semibold">
+                            <span className="block break-words text-sm font-semibold">
                               {paymentMethod.name}
                             </span>
                             <span
@@ -389,10 +400,10 @@ export function AddExpenseModal() {
                   {errors.paymentMethodId.message}
                 </p>
               ) : null}
-            </label>
+            </div>
 
-            <label className="rounded-[1.5rem] bg-surface-container-low p-4 sm:rounded-[2rem] sm:p-6">
-              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
+            <label className="rounded-xl bg-surface-container-low p-3 sm:p-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">
                 Transaction Date
               </span>
               <input
@@ -402,60 +413,44 @@ export function AddExpenseModal() {
               />
             </label>
 
-            <label className="rounded-[1.5rem] bg-surface-container-low p-4 sm:rounded-[2rem] sm:p-6">
-              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
+            <label className="rounded-xl bg-surface-container-low p-3 sm:p-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">
                 Merchant
               </span>
               <input
                 type="text"
                 placeholder="Where did you spend?"
-                className="mt-3 w-full rounded-[1rem] border-none bg-surface-container-lowest px-4 py-3.5 text-base font-medium text-on-surface outline-none placeholder:text-outline-variant sm:rounded-[1.25rem] sm:py-4 sm:text-sm"
+                className="mt-3 w-full rounded-[1rem] border-none bg-surface-container-lowest px-4 py-3.5 text-base font-medium text-on-surface outline-none placeholder:text-on-surface-variant sm:rounded-[1.25rem] sm:py-4 sm:text-sm"
                 {...register('merchant')}
               />
             </label>
 
-            <label className="rounded-[2rem] bg-surface-container-low p-6">
-              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-on-surface-variant">
+            <label className="rounded-xl bg-surface-container-low p-3 sm:p-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">
                 Note (Optional)
               </span>
               <textarea
                 rows={2}
                 placeholder="What was this for?"
-                className="mt-3 w-full resize-none rounded-[1.25rem] border-none bg-surface-container-lowest px-4 py-4 text-base font-medium text-on-surface outline-none placeholder:text-outline-variant sm:text-sm"
+                className="mt-3 w-full resize-none rounded-[1.25rem] border-none bg-surface-container-lowest px-4 py-4 text-base font-medium text-on-surface outline-none placeholder:text-on-surface-variant sm:text-sm"
                 {...register('note')}
               />
             </label>
           </section>
 
-          <div className="relative mt-8 overflow-hidden rounded-[2rem] bg-surface-container-high px-6 py-5">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_right,_rgba(255,255,255,0.45),_transparent_35%)]" />
-            <div className="relative flex items-center justify-between gap-4">
-              <div>
-                <h3 className="text-base font-bold text-on-surface">Budget Impact</h3>
-                <p className="mt-1 text-xs text-on-surface-variant">
-                  {selectedCategoryRecord?.includeInMonthlyBudget === false
-                    ? 'This category is excluded from monthly budgets, so this transaction will stay out of budget usage.'
-                    : 'Transactions update budget usage instantly on the dashboard.'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-container-highest">
-                  <div className="h-full w-[65%] rounded-full bg-primary" />
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-primary">
-                  Live
-                </span>
-              </div>
-            </div>
-          </div>
+          <p className="mt-5 text-xs leading-5 text-on-surface-variant">
+            {selectedCategoryRecord?.includeInMonthlyBudget === false
+              ? 'This category is excluded from your monthly budget.'
+              : 'This expense counts toward your monthly budget.'}
+          </p>
         </form>
 
-        <div className="sticky bottom-0 z-20 rounded-t-[1.75rem] border-t border-outline-variant/12 bg-background/94 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 backdrop-blur-xl sm:px-6 sm:pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+        <div className="shrink-0 border-t border-outline-variant bg-surface-container-lowest px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 sm:px-6 sm:pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
           <div className="mx-auto max-w-2xl">
             <Button
               type="button"
               disabled={isSubmitting || !canPerformServerActions}
-              className="w-full gap-2 py-4 text-base shadow-[0_20px_40px_rgba(89,60,38,0.18)] sm:py-5"
+              className="w-full gap-2 py-3.5 text-base"
               onClick={() => void submitExpense()}
             >
               <MaterialIcon name="check_circle" filled />
