@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   endOfMonth,
   format,
@@ -37,11 +37,18 @@ interface UserData {
   settings: UserSettings;
 }
 
+function assertSameExpenseInput(expense: Expense, input: ExpenseInput) {
+  const fields: Array<keyof ExpenseInput> = ['amount', 'category', 'paymentMethodId', 'paymentMethodName', 'source', 'date', 'merchant', 'note'];
+  if (fields.some((field) => (expense[field] ?? null) !== (input[field] ?? null))) {
+    throw new AppError(409, 'This expense request was already used with different values.');
+  }
+}
+
 export interface DataStore {
   listExpenses(userId: string, filters?: ExpenseFilters): Promise<Expense[]>;
-  createExpense(userId: string, input: ExpenseInput): Promise<Expense>;
-  updateExpense(userId: string, expenseId: string, input: ExpenseInput): Promise<Expense>;
-  deleteExpense(userId: string, expenseId: string): Promise<void>;
+  createExpense(userId: string, input: ExpenseInput, idempotencyKey?: string): Promise<Expense>;
+  updateExpense(userId: string, expenseId: string, input: ExpenseInput, expected?: Expense): Promise<Expense>;
+  deleteExpense(userId: string, expenseId: string, expected?: Expense): Promise<void>;
   listCategories(userId: string): Promise<Category[]>;
   createCategory(userId: string, input: CategoryInput): Promise<Category>;
   updateCategory(userId: string, categoryId: string, input: CategoryInput): Promise<Category>;
@@ -407,6 +414,7 @@ function normalizeSettings(
 
 class MemoryStore implements DataStore {
   private users = new Map<string, UserData>();
+  private expenseRequests = new Set<string>();
 
   private getUserData(userId: string): UserData {
     const existing = this.users.get(userId);
@@ -442,25 +450,34 @@ class MemoryStore implements DataStore {
     );
   }
 
-  async createExpense(userId: string, input: ExpenseInput) {
+  async createExpense(userId: string, input: ExpenseInput, idempotencyKey?: string) {
+    const data = this.getUserData(userId);
+    const id = idempotencyKey ? createHash('sha256').update(`${userId}:${idempotencyKey}`).digest('hex') : randomUUID();
+    const existing = data.expenses.find((expense) => expense.id === id);
+    if (idempotencyKey && this.expenseRequests.has(id) && !existing) throw new AppError(409, 'This expense request was already completed and its expense was removed.');
+    if (existing) {
+      assertSameExpenseInput(existing, input);
+      return existing;
+    }
     const expense: Expense = {
-      id: randomUUID(),
+      id,
       ...input,
       createdAt: new Date().toISOString(),
     };
 
-    const data = this.getUserData(userId);
     data.expenses.unshift(expense);
+    if (idempotencyKey) this.expenseRequests.add(id);
     return expense;
   }
 
-  async updateExpense(userId: string, expenseId: string, input: ExpenseInput) {
+  async updateExpense(userId: string, expenseId: string, input: ExpenseInput, expected?: Expense) {
     const data = this.getUserData(userId);
     const current = data.expenses.find((expense) => expense.id === expenseId);
 
     if (!current) {
       throw new Error('Expense not found');
     }
+    if (expected) assertSameExpenseInput(current, expected);
 
     const updated = { ...current, ...input };
     data.expenses = data.expenses.map((expense) =>
@@ -470,8 +487,13 @@ class MemoryStore implements DataStore {
     return updated;
   }
 
-  async deleteExpense(userId: string, expenseId: string) {
+  async deleteExpense(userId: string, expenseId: string, expected?: Expense) {
     const data = this.getUserData(userId);
+    if (expected) {
+      const current = data.expenses.find((expense) => expense.id === expenseId);
+      if (!current) throw new AppError(409, 'This expense has already changed.');
+      assertSameExpenseInput(current, expected);
+    }
     data.expenses = data.expenses.filter((expense) => expense.id !== expenseId);
   }
 
@@ -869,23 +891,46 @@ class FirestoreStore implements DataStore {
       .sort((left, right) => right.date.localeCompare(left.date));
   }
 
-  async createExpense(userId: string, input: ExpenseInput) {
+  async createExpense(userId: string, input: ExpenseInput, idempotencyKey?: string) {
     await this.ensureUserDoc(userId);
     const expense: Expense = {
-      id: randomUUID(),
+      id: idempotencyKey ? createHash('sha256').update(`${userId}:${idempotencyKey}`).digest('hex') : randomUUID(),
       ...input,
       createdAt: new Date().toISOString(),
     };
 
-    await this.withTimeout(
-      'create an expense in Firestore',
-      this.expensesRef(userId).doc(expense.id).set(expense),
-    );
-    return expense;
+    const ref = this.expensesRef(userId).doc(expense.id);
+    if (!idempotencyKey) {
+      await this.withTimeout('create an expense in Firestore', ref.set(expense));
+      return expense;
+    }
+    const requestRef = this.usersRef().doc(userId).collection('expenseRequests').doc(expense.id);
+    return this.withTimeout('create an expense in Firestore', this.db.runTransaction(async (transaction) => {
+      const [request, existing] = await Promise.all([transaction.get(requestRef), transaction.get(ref)]);
+      if (request.exists && !existing.exists) throw new AppError(409, 'This expense request was already completed and its expense was removed.');
+      if (existing.exists) {
+        const saved = { ...existing.data(), id: existing.id } as Expense;
+        assertSameExpenseInput(saved, input);
+        if (!request.exists) transaction.create(requestRef, { expenseId: expense.id, createdAt: expense.createdAt });
+        return saved;
+      }
+      transaction.create(ref, expense);
+      transaction.create(requestRef, { expenseId: expense.id, createdAt: expense.createdAt });
+      return expense;
+    }));
   }
 
-  async updateExpense(userId: string, expenseId: string, input: ExpenseInput) {
+  async updateExpense(userId: string, expenseId: string, input: ExpenseInput, expected?: Expense) {
     const ref = this.expensesRef(userId).doc(expenseId);
+    if (expected) return this.withTimeout('update an expense in Firestore', this.db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      if (!snapshot.exists) throw new AppError(409, 'This expense has already changed.');
+      const current = { ...snapshot.data(), id: snapshot.id } as Expense;
+      assertSameExpenseInput(current, expected);
+      const updated = { ...current, ...input };
+      transaction.set(ref, updated);
+      return updated;
+    }));
     const existing = await this.withTimeout('load an expense from Firestore', ref.get());
 
     if (!existing.exists) {
@@ -902,7 +947,17 @@ class FirestoreStore implements DataStore {
     return updated;
   }
 
-  async deleteExpense(userId: string, expenseId: string) {
+  async deleteExpense(userId: string, expenseId: string, expected?: Expense) {
+    if (expected) {
+      const ref = this.expensesRef(userId).doc(expenseId);
+      await this.withTimeout('delete an expense from Firestore', this.db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists) throw new AppError(409, 'This expense has already changed.');
+        assertSameExpenseInput({ ...snapshot.data(), id: snapshot.id } as Expense, expected);
+        transaction.delete(ref);
+      }));
+      return;
+    }
     await this.withTimeout(
       'delete an expense from Firestore',
       this.expensesRef(userId).doc(expenseId).delete(),
