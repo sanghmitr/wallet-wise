@@ -8,6 +8,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ViewTransition } from '@/components/ui/ViewTransition';
 import { EditorSheet } from '@/components/ui/EditorSheet';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
+import { RowActionMenu } from '@/components/ui/RowActionMenu';
 import { RecentTransactions } from '@/components/dashboard/RecentTransactions';
 import { CategoryPieChart } from '@/components/charts/CategoryPieChart';
 import { formatCurrency, formatMonthLabel } from '@/lib/format';
@@ -103,7 +104,40 @@ export function PaymentsPage() {
                 <span className="budget-category-icon bg-primary-container text-primary"><MaterialIcon name={getPaymentMethodMeta(method.type).icon} className="text-[21px]" /></span>
                 <span className="min-w-0"><span className="budget-category-line"><span className="truncate">{method.name}</span><span className="budget-row-amount">{formatCurrency(methodSpent, settings.currency)}</span></span><span className="payment-method-meta">{getPaymentMethodMeta(method.type).label}{method.type === 'credit_card' ? method.billingCycleDay ? ` · Closes ${formatBillingCycleDayLabel(method.billingCycleDay)}` : ' · No closing day' : ''}</span></span>
               </button>
-              <details className="ledger-row-menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}><summary className="ledger-icon-button" aria-label={`Actions for ${method.name}`}><MaterialIcon name="more_vert" className="text-[20px]" /></summary><div className="ledger-menu-options"><button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); openEditor(method); }} disabled={!canPerformServerActions}><MaterialIcon name="edit" className="text-[18px]" />Edit method</button><button type="button" className="text-error disabled:opacity-40" disabled={count > 0 || !canPerformServerActions} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deletePaymentMethod(method.id); }}><MaterialIcon name="delete" className="text-[18px]" />Delete method</button>{count > 0 && <p className="px-3 pb-2 text-[11px] leading-4 text-on-surface-variant">Used in expenses; cannot be deleted.</p>}</div></details>
+              <RowActionMenu label={`Actions for ${method.name}`}>
+                {(closeMenu) => (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        openEditor(method);
+                      }}
+                      disabled={!canPerformServerActions}
+                    >
+                      <MaterialIcon name="edit" className="text-[18px]" />
+                      Edit method
+                    </button>
+                    <button
+                      type="button"
+                      className="text-error disabled:opacity-40"
+                      disabled={count > 0 || !canPerformServerActions}
+                      onClick={() => {
+                        closeMenu();
+                        void deletePaymentMethod(method.id);
+                      }}
+                    >
+                      <MaterialIcon name="delete" className="text-[18px]" />
+                      Delete method
+                    </button>
+                    {count > 0 && (
+                      <p className="px-3 pb-2 text-[11px] leading-4 text-on-surface-variant">
+                        Used in expenses; cannot be deleted.
+                      </p>
+                    )}
+                  </>
+                )}
+              </RowActionMenu>
             </div>;
           })}</div></section>
         </> : <>

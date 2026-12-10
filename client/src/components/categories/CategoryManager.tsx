@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowActionMenu } from '@/components/ui/RowActionMenu';
 import { useAppData } from '@/store/AppDataContext';
 import type { Category } from '@/types/domain';
 
@@ -140,7 +141,38 @@ export function CategoryManager({ embedded = false, createRequest = 0, onCreateH
             return <section key={String(included)}><div className="budget-section-heading"><h2>{included ? 'In monthly budget' : 'Outside monthly budget'}</h2><span className="section-caption">{group.length}</span></div><div className="category-library-grid">
               {group.map((category) => <div className="category-library-tile" key={category.id}>
                 <button type="button" className="category-library-edit" onClick={() => startEditingCategory(category)} disabled={saving || !canPerformServerActions} aria-label={`Edit ${category.name}`}><span className="budget-category-icon" style={{ backgroundColor: `${category.color}20`, color: category.color }}><MaterialIcon name={category.icon} className="text-[23px]" /></span><span>{category.name}</span></button>
-                <details className="ledger-row-menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}><summary className="ledger-icon-button" aria-label={`Actions for ${category.name}`}><MaterialIcon name="more_vert" className="text-[19px]" /></summary><div className="ledger-menu-options"><button type="button" disabled={saving || !canPerformServerActions} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); startEditingCategory(category); }}><MaterialIcon name="edit" className="text-[18px]" />Edit category</button><button type="button" className="text-error" disabled={saving || !canPerformServerActions} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteCategory(category.id); }}><MaterialIcon name="delete" className="text-[18px]" />Delete category</button></div></details>
+                <RowActionMenu
+                  label={`Actions for ${category.name}`}
+                  iconClassName="text-[19px]"
+                >
+                  {(closeMenu) => (
+                    <>
+                      <button
+                        type="button"
+                        disabled={saving || !canPerformServerActions}
+                        onClick={() => {
+                          closeMenu();
+                          startEditingCategory(category);
+                        }}
+                      >
+                        <MaterialIcon name="edit" className="text-[18px]" />
+                        Edit category
+                      </button>
+                      <button
+                        type="button"
+                        className="text-error"
+                        disabled={saving || !canPerformServerActions}
+                        onClick={() => {
+                          closeMenu();
+                          void deleteCategory(category.id);
+                        }}
+                      >
+                        <MaterialIcon name="delete" className="text-[18px]" />
+                        Delete category
+                      </button>
+                    </>
+                  )}
+                </RowActionMenu>
               </div>)}
             </div></section>;
           })}

@@ -3,6 +3,7 @@ import type { Expense } from '@/types/domain';
 import { formatCurrency, formatExpenseDate } from '@/lib/format';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
 import { Card } from '@/components/ui/Card';
+import { RowActionMenu } from '@/components/ui/RowActionMenu';
 import { useAppData } from '@/store/AppDataContext';
 import { sumExpenses } from '@/utils/analytics';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -150,15 +151,35 @@ export function RecentTransactions({
                       </span>
                       <span className="ledger-amount">{formatCurrency(expense.amount, settings.currency)}</span>
                     </button>
-                    <details className="ledger-row-menu"
-                      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.removeAttribute('open'); }}
-                      onKeyDown={(event) => { if (event.key === 'Escape') { event.currentTarget.removeAttribute('open'); event.currentTarget.querySelector('summary')?.focus(); } }}>
-                      <summary className="ledger-icon-button" aria-label={`Actions for ${expense.note || expense.merchant || expense.category}`}><MaterialIcon name="more_vert" className="text-[20px]" /></summary>
-                      <div className="ledger-menu-options">
-                        <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); onEdit(expense); }}><MaterialIcon name="edit" className="text-[18px]" />Edit expense</button>
-                        <button type="button" className="text-error" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); onDelete(expense.id); }}><MaterialIcon name="delete" className="text-[18px]" />Delete expense</button>
-                      </div>
-                    </details>
+                    <RowActionMenu
+                      label={`Actions for ${expense.note || expense.merchant || expense.category}`}
+                    >
+                      {(closeMenu) => (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              closeMenu();
+                              onEdit(expense);
+                            }}
+                          >
+                            <MaterialIcon name="edit" className="text-[18px]" />
+                            Edit expense
+                          </button>
+                          <button
+                            type="button"
+                            className="text-error"
+                            onClick={() => {
+                              closeMenu();
+                              onDelete(expense.id);
+                            }}
+                          >
+                            <MaterialIcon name="delete" className="text-[18px]" />
+                            Delete expense
+                          </button>
+                        </>
+                      )}
+                    </RowActionMenu>
                   </div>
                 );
               })}
