@@ -849,6 +849,11 @@ export function AppDataProvider({ children }: PropsWithChildren) {
             );
           });
         });
+      } else if (saved.month < currentMonth) {
+        const refreshedCurrentBudgets = await getBudgets(currentMonth);
+        startTransition(() => {
+          setBudgets(ensureList<Budget>(refreshedCurrentBudgets));
+        });
       }
 
       markServerReady();

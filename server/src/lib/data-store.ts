@@ -335,6 +335,49 @@ function createDemoBudgets() {
   ];
 }
 
+const monthPattern = /^\d{4}-\d{2}$/;
+
+/**
+ * Resolves effective category budgets for a given calendar month by carrying
+ * forward each category's most recent limit from prior months unless overridden
+ * (including explicitly cleared with a 0 limit) in a later month up to `month`.
+ */
+export function resolveBudgetsForMonth(
+  budgets: Budget[],
+  month?: string,
+): Budget[] {
+  if (!month) {
+    return budgets;
+  }
+
+  if (!monthPattern.test(month)) {
+    return budgets.filter((budget) => budget.month === month);
+  }
+
+  const latestByCategory = new Map<string, Budget>();
+
+  for (const budget of budgets) {
+    if (!monthPattern.test(budget.month) || budget.month > month) {
+      continue;
+    }
+
+    const current = latestByCategory.get(budget.category);
+    if (
+      !current ||
+      budget.month > current.month ||
+      (budget.month === current.month &&
+        (budget.createdAt || '') >= (current.createdAt || ''))
+    ) {
+      latestByCategory.set(budget.category, budget);
+    }
+  }
+
+  return Array.from(latestByCategory.values())
+    .filter((budget) => budget.limit > 0)
+    .map((budget) => (budget.month === month ? budget : { ...budget, month }))
+    .sort((left, right) => left.category.localeCompare(right.category));
+}
+
 function matchesFilters(expense: Expense, filters?: ExpenseFilters) {
   if (!filters) {
     return true;
@@ -556,9 +599,7 @@ class MemoryStore implements DataStore {
   }
 
   async listBudgets(userId: string, month?: string) {
-    return this.getUserData(userId).budgets.filter((budget) =>
-      month ? budget.month === month : true,
-    );
+    return resolveBudgetsForMonth(this.getUserData(userId).budgets, month);
   }
 
   async upsertBudget(userId: string, input: BudgetInput) {
@@ -1048,9 +1089,10 @@ class FirestoreStore implements DataStore {
       'fetch budgets from Firestore',
       this.budgetsRef(userId).get(),
     );
-    return snapshot.docs
-      .map((doc) => this.mapDoc(doc.id, doc.data()) as Budget)
-      .filter((budget) => (month ? budget.month === month : true));
+    return resolveBudgetsForMonth(
+      snapshot.docs.map((doc) => this.mapDoc(doc.id, doc.data()) as Budget),
+      month,
+    );
   }
 
   async upsertBudget(userId: string, input: BudgetInput) {
